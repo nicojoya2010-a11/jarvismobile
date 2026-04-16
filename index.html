@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Asistente</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- PANTALLA PRINCIPAL -->
+<div id="screen-main" class="screen active">
+  <div class="top-bar">
+    <span id="status-battery">🔋</span>
+    <span id="status-wifi">📶</span>
+    <span id="assistant-name">Asistente</span>
+    <button class="icon-btn" onclick="showScreen('screen-settings')">⚙️</button>
+  </div>
+
+  <div class="orb-container">
+    <div id="orb" class="orb idle" onclick="toggleListening()">
+      <div class="orb-ring"></div>
+      <div class="orb-ring r2"></div>
+      <div class="orb-core">
+        <span id="orb-icon">🎙️</span>
+      </div>
+    </div>
+    <p id="orb-label">Toca para hablar</p>
+    <p id="kw-status" style="font-size:11px;color:#7a7a9a;margin-top:-10px;">Escucha continua: inactiva</p>
+  </div>
+
+  <div id="transcript-box" class="transcript-box hidden">
+    <p id="transcript-text"></p>
+  </div>
+
+  <div id="confirm-box" class="confirm-box hidden">
+    <p id="confirm-text"></p>
+    <div class="confirm-timer-bar"><div id="confirm-timer-fill"></div></div>
+    <div class="confirm-btns">
+      <button class="btn-no" onclick="handleConfirm(false)">No</button>
+      <button class="btn-yes" onclick="handleConfirm(true)">Sí</button>
+    </div>
+  </div>
+
+  <div id="response-box" class="response-box hidden">
+    <p id="response-text"></p>
+  </div>
+
+  <div id="music-player" class="music-player hidden">
+    <div class="music-info">
+      <span id="music-title">Sin música</span>
+      <span id="music-artist"></span>
+    </div>
+    <div class="music-controls">
+      <button onclick="musicPrev()">⏮</button>
+      <button id="btn-play-pause" onclick="musicPlayPause()">▶️</button>
+      <button onclick="musicNext()">⏭</button>
+      <button id="btn-shuffle" onclick="musicShuffle()">🔀</button>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <button onclick="showScreen('screen-contacts')">👥<span>Contactos</span></button>
+    <button onclick="showScreen('screen-music')">🎵<span>Música</span></button>
+    <button onclick="showScreen('screen-apps')">📱<span>Apps</span></button>
+    <button onclick="showScreen('screen-routines')">⏰<span>Rutinas</span></button>
+  </nav>
+</div>
+
+<!-- PANTALLA CONTACTOS -->
+<div id="screen-contacts" class="screen">
+  <div class="screen-header">
+    <button class="back-btn" onclick="showScreen('screen-main')">←</button>
+    <h2>Contactos</h2>
+    <button class="icon-btn" onclick="openAddContact()">＋</button>
+  </div>
+  <input type="search" id="contact-search" placeholder="Buscar contacto..." oninput="renderContacts()" />
+  <div id="contacts-list" class="list-container"></div>
+
+  <div id="contact-modal" class="modal hidden">
+    <div class="modal-box">
+      <h3 id="contact-modal-title">Nuevo Contacto</h3>
+      <input type="text" id="contact-name-input" placeholder="Nombre" />
+      <input type="tel" id="contact-phone-input" placeholder="Teléfono" />
+      <label><input type="checkbox" id="contact-fav" /> Favorito</label>
+      <div class="modal-btns">
+        <button onclick="closeContactModal()">Cancelar</button>
+        <button class="btn-primary" onclick="saveContact()">Guardar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PANTALLA MÚSICA -->
+<div id="screen-music" class="screen">
+  <div class="screen-header">
+    <button class="back-btn" onclick="showScreen('screen-main')">←</button>
+    <h2>Música</h2>
+    <button class="icon-btn" onclick="loadMusicFiles()">🔄</button>
+  </div>
+  <input type="search" id="music-search" placeholder="Buscar canción o artista..." oninput="renderMusicList()" />
+  <div id="music-list" class="list-container"></div>
+  <input type="file" id="file-picker" accept="audio/*" multiple style="display:none" onchange="onFilesSelected(event)" />
+</div>
+
+<!-- PANTALLA APPS -->
+<div id="screen-apps" class="screen">
+  <div class="screen-header">
+    <button class="back-btn" onclick="showScreen('screen-main')">←</button>
+    <h2>Abrir Aplicaciones</h2>
+  </div>
+  <p class="hint">Di "abre [app]" o toca una abajo.</p>
+  <div id="apps-list" class="apps-grid"></div>
+</div>
+
+<!-- PANTALLA RUTINAS -->
+<div id="screen-routines" class="screen">
+  <div class="screen-header">
+    <button class="back-btn" onclick="showScreen('screen-main')">←</button>
+    <h2>Rutinas</h2>
+    <button class="icon-btn" onclick="openAddRoutine()">＋</button>
+  </div>
+  <div id="routines-list" class="list-container"></div>
+
+  <div id="routine-modal" class="modal hidden">
+    <div class="modal-box">
+      <h3>Nueva Rutina</h3>
+      <input type="text" id="routine-name-input" placeholder="Nombre (ej: Buenos días)" />
+      <input type="time" id="routine-time-input" />
+      <textarea id="routine-msg-input" placeholder="Mensaje que dirá el asistente"></textarea>
+      <label><input type="checkbox" id="routine-active" checked /> Activa</label>
+      <div class="modal-btns">
+        <button onclick="closeRoutineModal()">Cancelar</button>
+        <button class="btn-primary" onclick="saveRoutine()">Guardar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PANTALLA CONFIGURACIÓN -->
+<div id="screen-settings" class="screen">
+  <div class="screen-header">
+    <button class="back-btn" onclick="showScreen('screen-main')">←</button>
+    <h2>Configuración</h2>
+  </div>
+  <div class="settings-group">
+    <label>Tu nombre</label>
+    <input type="text" id="pref-name" placeholder="Ej: Carlos" />
+  </div>
+  <div class="settings-group">
+    <label>Nombre del asistente</label>
+    <input type="text" id="pref-assistant-name" placeholder="Ej: Jarvis" />
+  </div>
+  <div class="settings-group">
+    <label>Palabra de activación</label>
+    <input type="text" id="pref-keyword" placeholder="Ej: jarvis" />
+  </div>
+  <div class="settings-group">
+    <label>Velocidad de voz</label>
+    <input type="range" id="pref-rate" min="0.5" max="2" step="0.1" value="1" oninput="updateRateLabel(this.value)" />
+    <span id="rate-label">1.0x</span>
+  </div>
+  <div class="settings-group">
+    <label>Tono de voz</label>
+    <input type="range" id="pref-pitch" min="0.5" max="2" step="0.1" value="1" />
+  </div>
+  <button class="btn-primary full-width" onclick="savePreferences()">Guardar preferencias</button>
+  <button class="btn-secondary full-width" style="margin-top:8px" onclick="testVoice()">Probar voz</button>
+  <button class="btn-secondary full-width" style="margin-top:8px" onclick="startContinuousListening()">Activar escucha continua</button>
+</div>
+
+<!-- TOAST -->
+<div id="toast" class="toast hidden"></div>
+
+<!-- AUDIO -->
+<audio id="audio-player" onended="onSongEnded()"></audio>
+
+<script>
+// ════════════════════════════════
+// ESTADO GLOBAL
+// ════════════════════════════════
+const State = {
+  listening: false,
+  confirming: false,
+  confirmCallback: null,
+  confirmTimer: null,
+  contacts: [],
+  music: [],
+  musicIndex: -1,
+  musicPlaying: false,
+  musicShuffle: false,
+  routines: [],
+  routineTimers: [],
+  preferences: {
+    userName: '',
+    assistantName: 'Asistente',
+    keyword: 'jarvis',
+    rate: 1,
+    pitch: 1
+  },
+  editingContact: null,
+  bgRecognition: null,   // instancia de escucha continua de fondo
+  bgActive: false
+};
+
+// ════════════════════════════════
+// PERSISTENCIA (guarda datos en el telefono)
+// ════════════════════════════════
+function save() {
+  localStorage.setItem('contacts', JSON.stringify(State.contacts));
+  localStorage.setItem('routines', JSON.stringify(State.routines));
+  localStorage.setItem('preferences', JSON.stringify(State.preferences));
+}
+
+function load() {
+  try { State.contacts = JSON.parse(localStorage.getItem('contacts')) || []; } catch(e){}
+  try { State.routines = JSON.parse(localStorage.getItem('routines')) || []; } catch(e){}
+  try {
+    const p = JSON.parse(localStorage.getItem('preferences'));
+    if (p) Object.assign(State.preferences, p);
+  } catch(e){}
+}
+
+// ════════════════════════════════
+// NAVEGACIÓN DE PANTALLAS
+// ════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if (id === 'screen-contacts') renderContacts();
+  if (id === 'screen-music') renderMusicList();
+  if (id === 'screen-apps') renderApps();
+  if (id === 'screen-routines') renderRoutines();
+  if (id === 'screen-settings') loadPreferencesUI();
+}
+
+// ════════════════════════════════
+// SÍNTESIS DE VOZ (hace hablar al asistente)
+// Usa la voz del sistema Android — no necesita plugin
+// ════════════════════════════════
+function speak(text, callback) {
+  showResponse(text);
+
+  // Cancela cualquier voz anterior
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+  }
+
+  if (!('speechSynthesis' in window)) {
+    if (callback) callback();
+    return;
+  }
+
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'es-ES';
+  u.rate = State.preferences.rate || 1;
+  u.pitch = State.preferences.pitch || 1;
+  u.volume = 1;
+
+  // En Android a veces la voz se corta si es muy larga — esto lo soluciona
+  const CHUNK = 200;
+  if (text.length > CHUNK) {
+    const words = text.split(' ');
+    let chunk = '';
+    const chunks = [];
+    for (const w of words) {
+      if ((chunk + ' ' + w).length > CHUNK) { chunks.push(chunk); chunk = w; }
+      else chunk = chunk ? chunk + ' ' + w : w;
+    }
+    if (chunk) chunks.push(chunk);
+
+    let i = 0;
+    const speakChunk = () => {
+      if (i >= chunks.length) { if (callback) callback(); return; }
+      const uu = new SpeechSynthesisUtterance(chunks[i++]);
+      uu.lang = 'es-ES'; uu.rate = u.rate; uu.pitch = u.pitch; uu.volume = 1;
+      uu.onend = speakChunk;
+      window.speechSynthesis.speak(uu);
+    };
+    speakChunk();
+    return;
+  }
+
+  u.onend = () => { if (callback) callback(); };
+  window.speechSynthesis.speak(u);
+}
+
+// ════════════════════════════════
+// RECONOCIMIENTO DE VOZ (escucha al usuario)
+// Usa la Web Speech API — funciona en Chrome y WebView Android
+// ════════════════════════════════
+function getSpeechRecognition() {
+  // Así se obtiene el reconocimiento de voz en Android
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return null;
+  return SR;
+}
+
+function startListening() {
+  if (State.listening) return;
+
+  const SR = getSpeechRecognition();
+  if (!SR) {
+    toast('⚠️ Tu dispositivo no soporta reconocimiento de voz');
+    return;
+  }
+
+  // Pausa la escucha de fondo para no conflicto
+  pauseBackgroundListening();
+
+  State.listening = true;
+  setOrbListening();
+
+  const r = new SR();
+  r.lang = 'es-ES';
+  r.continuous = false;
+  r.interimResults = true;
+  r.maxAlternatives = 1;
+
+  r.onresult = (e) => {
+    let transcript = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      transcript += e.results[i][0].transcript;
+    }
+    showTranscript(transcript);
+    if (e.results[e.results.length - 1].isFinal) {
+      processCommand(transcript.toLowerCase().trim());
+    }
+  };
+
+  r.onerror = (e) => {
+    if (e.error === 'not-allowed') {
+      toast('❌ Permiso de micrófono denegado. Actívalo en Ajustes del sistema.');
+    } else if (e.error !== 'no-speech') {
+      toast('Error de voz: ' + e.error);
+    }
+    setOrbIdle();
+    State.listening = false;
+    resumeBackgroundListening();
+  };
+
+  r.onend = () => {
+    setOrbIdle();
+    State.listening = false;
+    resumeBackgroundListening();
+  };
+
+  try {
+    r.start();
+  } catch(e) {
+    toast('No se pudo iniciar el micrófono');
+    setOrbIdle();
+    State.listening = false;
+    resumeBackgroundListening();
+  }
+}
+
+function toggleListening() {
+  if (State.listening) {
+    setOrbIdle();
+    State.listening = false;
+  } else {
+    startListening();
+  }
+}
+
+// ════════════════════════════════
+// ESCUCHA CONTINUA EN SEGUNDO PLANO
+// Esta es la función que detecta "jarvis" o la palabra que elijas
+// ════════════════════════════════
+function startContinuousListening() {
+  const SR = getSpeechRecognition();
+  if (!SR) { toast('Reconocimiento de voz no disponible'); return; }
+
+  if (State.bgActive) { toast('Escucha continua ya activa'); return; }
+
+  State.bgActive = true;
+  updateKwStatus(true);
+  toast('Escucha continua activada. Di "' + State.preferences.keyword + '" para activar.');
+  _startBgLoop();
+}
+
+function _startBgLoop() {
+  if (!State.bgActive || State.listening) return;
+
+  const SR = getSpeechRecognition();
+  if (!SR) return;
+
+  const bg = new SR();
+  bg.lang = 'es-ES';
+  bg.continuous = false;       // en Android, continuous=true a veces falla; usamos restart
+  bg.interimResults = false;
+  bg.maxAlternatives = 1;
+  State.bgRecognition = bg;
+
+  bg.onresult = (e) => {
+    if (!e.results || e.results.length === 0) return;
+    const text = e.results[0][0].transcript.toLowerCase().trim();
+    const kw = (State.preferences.keyword || 'jarvis').toLowerCase().trim();
+
+    if (text.includes(kw)) {
+      // Se detectó la palabra de activación
+      speak('¿Dime?', () => {
+        // Después de decir "¿Dime?" inicia la escucha real
+        setTimeout(startListening, 300);
+      });
+    }
+  };
+
+  bg.onerror = () => {
+    // Si hay error, reintenta después de 1 segundo
+    State.bgRecognition = null;
+    if (State.bgActive) setTimeout(_startBgLoop, 1000);
+  };
+
+  bg.onend = () => {
+    State.bgRecognition = null;
+    // Reinicia automáticamente para escucha continua
+    if (State.bgActive && !State.listening) setTimeout(_startBgLoop, 500);
+  };
+
+  try { bg.start(); } catch(e) {
+    State.bgRecognition = null;
+    if (State.bgActive) setTimeout(_startBgLoop, 1500);
+  }
+}
+
+function pauseBackgroundListening() {
+  if (State.bgRecognition) {
+    try { State.bgRecognition.stop(); } catch(e) {}
+    State.bgRecognition = null;
+  }
+}
+
+function resumeBackgroundListening() {
+  if (State.bgActive && !State.listening) {
+    setTimeout(_startBgLoop, 800);
+  }
+}
+
+function stopContinuousListening() {
+  State.bgActive = false;
+  pauseBackgroundListening();
+  updateKwStatus(false);
+  toast('Escucha continua desactivada');
+}
+
+function updateKwStatus(active) {
+  const el = document.getElementById('kw-status');
+  if (!el) return;
+  const kw = State.preferences.keyword || 'jarvis';
+  el.textContent = active
+    ? `👂 Escuchando: di "${kw}"...`
+    : 'Escucha continua: inactiva';
+  el.style.color = active ? '#43d98a' : '#7a7a9a';
+}
+
+// ════════════════════════════════
+// PROCESAMIENTO DE COMANDOS
+// ════════════════════════════════
+function processCommand(cmd) {
+  // Quitar la palabra de activación del comando si viene incluida
+  const kw = (State.preferences.keyword || 'jarvis').toLowerCase();
+  cmd = cmd.replace(kw, '').trim();
+
+  if (!cmd) {
+    speak('¿En qué te puedo ayudar?');
+    return;
+  }
+
+  // CANCELAR — siempre primero
+  if (cmd.includes('cancelar') || cmd.includes('cancela')) {
+    cancelAll(); speak('Cancelado.'); return;
+  }
+
+  // Si hay confirmación pendiente
+  if (State.confirming) {
+    if (cmd.includes('sí') || cmd.includes('si') || cmd.includes('yes')) handleConfirm(true);
+    else handleConfirm(false);
+    return;
+  }
+
+  // ── LLAMADAS ──
+  const llamaMatch = cmd.match(/llama(?:r)? (?:a )?(.+)/);
+  if (llamaMatch) { handleCall(llamaMatch[1].trim()); return; }
+
+  if (cmd.includes('emergencia') || cmd.includes('llama al 112') || cmd.includes('llama al 911')) {
+    const num = cmd.includes('911') ? '911' : '112';
+    requireConfirm(`⚠️ ¿Confirmas llamar al ${num}?`, () => callNumber(num)); return;
+  }
+
+  // ── WHATSAPP ──
+  const waMatch = cmd.match(/(?:env[ií]a|manda) (?:un )?(?:mensaje|whatsapp) (?:a )?(.+)/);
+  if (waMatch) {
+    requireConfirm(`¿Confirmas mensaje de WhatsApp a ${waMatch[1].trim()}?`, () => sendWhatsApp(waMatch[1].trim())); return;
+  }
+
+  // ── MÚSICA ──
+  if (cmd.match(/(?:reproduce|toca|pon) (.+)/)) {
+    playMusicByQuery(cmd.match(/(?:reproduce|toca|pon) (.+)/)[1]); return;
+  }
+  if (cmd.includes('pausa') || cmd.includes('para la música') || cmd.includes('detén')) {
+    musicPause(); speak('Música pausada.'); return;
+  }
+  if (cmd.includes('siguiente')) { musicNext(); return; }
+  if (cmd.includes('anterior')) { musicPrev(); return; }
+  if (cmd.includes('aleatorio')) { musicShuffle(); return; }
+
+  // ── VOLUMEN ──
+  if (cmd.includes('sube') && cmd.includes('volumen')) { adjustVolume(0.1); return; }
+  if (cmd.includes('baja') && cmd.includes('volumen')) { adjustVolume(-0.1); return; }
+
+  // ── LINTERNA ──
+  if (cmd.includes('enciende') && cmd.includes('linterna') || cmd.includes('prende') && cmd.includes('linterna')) {
+    toggleTorch(true); return;
+  }
+  if (cmd.includes('apaga') && cmd.includes('linterna')) { toggleTorch(false); return; }
+
+  // ── WIFI ──
+  if (cmd.includes('wifi') || cmd.includes('internet') || cmd.includes('conexión')) {
+    speak(navigator.onLine ? 'Sí tienes conexión a internet.' : 'No tienes conexión a internet.'); return;
+  }
+
+  // ── BATERÍA ──
+  if (cmd.includes('batería') || cmd.includes('carga')) { checkBattery(); return; }
+
+  // ── CALCULADORA ──
+  const mathMatch = cmd.match(/(?:cu[aá]nto es|calcula|calcu[íi]la) (.+)/);
+  if (mathMatch) { calculateExpression(mathMatch[1]); return; }
+
+  // ── ABRIR APP ──
+  const appMatch = cmd.match(/abre?(?:r)? (.+)/);
+  if (appMatch) { openApp(appMatch[1].trim()); return; }
+
+  // ── BUSCAR ──
+  const searchMatch = cmd.match(/busca(?:r)? (.+)/);
+  if (searchMatch) { browserSearch(searchMatch[1]); return; }
+
+  // ── HORA / FECHA ──
+  if (cmd.includes('hora')) {
+    speak('Son las ' + new Date().toLocaleTimeString('es-ES', {hour:'2-digit',minute:'2-digit'}) + '.'); return;
+  }
+  if (cmd.includes('fecha') || cmd.includes('día') || cmd.includes('dia')) {
+    speak('Hoy es ' + new Date().toLocaleDateString('es-ES', {weekday:'long',day:'numeric',month:'long'}) + '.'); return;
+  }
+
+  // ── SALUDO ──
+  if (cmd.includes('hola') || cmd.includes('buenas') || cmd.includes('cómo estás')) {
+    const n = State.preferences.userName ? ', ' + State.preferences.userName : '';
+    speak(getGreeting() + n + '. ¿En qué te puedo ayudar?'); return;
+  }
+
+  // No entendió
+  speak('No entendí. ¿Puedes repetirlo?');
+}
+
+// ════════════════════════════════
+// CONFIRMACIONES
+// ════════════════════════════════
+function requireConfirm(question, callback) {
+  State.confirming = true;
+  State.confirmCallback = callback;
+  speak(question);
+  showConfirm(question);
+  let remaining = 50;
+  const fill = document.getElementById('confirm-timer-fill');
+  clearInterval(State.confirmTimer);
+  State.confirmTimer = setInterval(() => {
+    remaining--;
+    if (fill) fill.style.width = (remaining * 2) + '%';
+    if (remaining <= 0) handleConfirm(false);
+  }, 100);
+}
+
+function handleConfirm(yes) {
+  clearInterval(State.confirmTimer);
+  hideConfirm();
+  State.confirming = false;
+  if (yes && State.confirmCallback) State.confirmCallback();
+  else speak('Acción cancelada.');
+  State.confirmCallback = null;
+}
+
+function cancelAll() {
+  clearInterval(State.confirmTimer);
+  State.confirming = false;
+  State.confirmCallback = null;
+  State.listening = false;
+  setOrbIdle();
+  hideConfirm();
+  window.speechSynthesis && window.speechSynthesis.cancel();
+}
+
+// ════════════════════════════════
+// LLAMADAS
+// ════════════════════════════════
+function handleCall(name) {
+  const contact = findContact(name);
+  if (contact) {
+    requireConfirm('¿Confirmas llamar a ' + contact.name + '?', () => callNumber(contact.phone));
+  } else {
+    speak('No encontré el contacto ' + name + '.');
+  }
+}
+
+function callNumber(number) {
+  speak('Llamando al ' + number + '.', () => { window.location.href = 'tel:' + number; });
+}
+
+function findContact(name) {
+  const q = name.toLowerCase();
+  return State.contacts.find(c => c.name.toLowerCase().includes(q));
+}
+
+// ════════════════════════════════
+// WHATSAPP
+// ════════════════════════════════
+function sendWhatsApp(name) {
+  const c = findContact(name);
+  if (c) {
+    speak('Abriendo WhatsApp para ' + c.name + '.');
+    window.open('https://wa.me/' + c.phone.replace(/\D/g, ''), '_system');
+  } else {
+    speak('No encontré el contacto ' + name + '.');
+  }
+}
+
+// ════════════════════════════════
+// MÚSICA
+// ════════════════════════════════
+function loadMusicFiles() { document.getElementById('file-picker').click(); }
+
+function onFilesSelected(event) {
+  const files = Array.from(event.target.files);
+  files.forEach(file => {
+    const url = URL.createObjectURL(file);
+    const base = file.name.replace(/\.[^.]+$/, '');
+    const parts = base.split(' - ');
+    const artist = parts.length > 1 ? parts[0].trim() : 'Desconocido';
+    const name = parts.length > 1 ? parts[1].trim() : base;
+    State.music.push({ name, artist, url });
+  });
+  renderMusicList();
+  toast(files.length + ' canciones cargadas');
+}
+
+function renderMusicList() {
+  const q = (document.getElementById('music-search')?.value || '').toLowerCase();
+  const list = document.getElementById('music-list');
+  if (!list) return;
+  const filtered = State.music.filter(m => m.name.toLowerCase().includes(q) || m.artist.toLowerCase().includes(q));
+  list.innerHTML = filtered.length ? filtered.map((m) => {
+    const i = State.music.indexOf(m);
+    return `<div class="list-item" onclick="playMusicAt(${i})">
+      <div class="list-item-icon">🎵</div>
+      <div class="list-item-info">
+        <span class="list-item-title">${m.name}</span>
+        <span class="list-item-sub">${m.artist}</span>
+      </div>
+      <button class="icon-btn" onclick="event.stopPropagation();removeSong(${i})">🗑</button>
+    </div>`;
+  }).join('') : '<p class="empty-hint">Sin canciones. Toca 🔄 para cargar MP3.</p>';
+}
+
+function playMusicAt(index) {
+  if (index < 0 || index >= State.music.length) return;
+  State.musicIndex = index;
+  const song = State.music[index];
+  const audio = document.getElementById('audio-player');
+  audio.src = song.url;
+  audio.play();
+  State.musicPlaying = true;
+  updateMusicUI(song);
+  document.getElementById('music-player').classList.remove('hidden');
+}
+
+function playMusicByQuery(query) {
+  if (!State.music.length) { speak('No hay canciones cargadas.'); return; }
+  const q = query.toLowerCase();
+  const idx = State.music.findIndex(m => m.name.toLowerCase().includes(q) || m.artist.toLowerCase().includes(q));
+  if (idx >= 0) { playMusicAt(idx); speak('Reproduciendo ' + State.music[idx].name + '.'); }
+  else { playMusicAt(0); speak('No encontré esa canción, reproduciendo la primera.'); }
+}
+
+function musicPlayPause() {
+  const audio = document.getElementById('audio-player');
+  if (State.musicPlaying) { audio.pause(); State.musicPlaying = false; document.getElementById('btn-play-pause').textContent = '▶️'; }
+  else { audio.play(); State.musicPlaying = true; document.getElementById('btn-play-pause').textContent = '⏸'; }
+}
+
+function musicPause() {
+  document.getElementById('audio-player').pause();
+  State.musicPlaying = false;
+  const btn = document.getElementById('btn-play-pause');
+  if (btn) btn.textContent = '▶️';
+}
+
+function musicNext() {
+  if (!State.music.length) return;
+  const idx = State.musicShuffle ? Math.floor(Math.random() * State.music.length) : (State.musicIndex + 1) % State.music.length;
+  playMusicAt(idx);
+  speak('Siguiente: ' + State.music[idx].name + '.');
+}
+
+function musicPrev() {
+  if (!State.music.length) return;
+  const idx = State.musicShuffle ? Math.floor(Math.random() * State.music.length) : (State.musicIndex - 1 + State.music.length) % State.music.length;
+  playMusicAt(idx);
+  speak('Anterior: ' + State.music[idx].name + '.');
+}
+
+function musicShuffle() {
+  State.musicShuffle = !State.musicShuffle;
+  const btn = document.getElementById('btn-shuffle');
+  if (btn) btn.style.opacity = State.musicShuffle ? '1' : '0.4';
+  speak(State.musicShuffle ? 'Modo aleatorio activado.' : 'Modo aleatorio desactivado.');
+}
+
+function onSongEnded() { musicNext(); }
+
+function removeSong(index) {
+  URL.revokeObjectURL(State.music[index].url);
+  State.music.splice(index, 1);
+  renderMusicList();
+}
+
+function updateMusicUI(song) {
+  const t = document.getElementById('music-title');
+  const a = document.getElementById('music-artist');
+  const b = document.getElementById('btn-play-pause');
+  if (t) t.textContent = song.name;
+  if (a) a.textContent = song.artist;
+  if (b) b.textContent = '⏸';
+}
+
+function adjustVolume(delta) {
+  const audio = document.getElementById('audio-player');
+  audio.volume = Math.min(1, Math.max(0, audio.volume + delta));
+  speak('Volumen al ' + Math.round(audio.volume * 100) + ' por ciento.');
+}
+
+// ════════════════════════════════
+// LINTERNA
+// ════════════════════════════════
+async function toggleTorch(on) {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    const track = stream.getVideoTracks()[0];
+    await track.applyConstraints({ advanced: [{ torch: on }] });
+    speak(on ? 'Linterna encendida.' : 'Linterna apagada.');
+  } catch(e) {
+    speak('No pude controlar la linterna.');
+  }
+}
+
+// ════════════════════════════════
+// BATERÍA
+// ════════════════════════════════
+async function checkBattery() {
+  try {
+    const battery = await navigator.getBattery();
+    const pct = Math.round(battery.level * 100);
+    speak('Tienes ' + pct + ' por ciento de batería' + (battery.charging ? ', y está cargando.' : '.'));
+  } catch(e) {
+    speak('No pude leer la batería.');
+  }
+}
+
+// ════════════════════════════════
+// CALCULADORA
+// ════════════════════════════════
+function calculateExpression(expr) {
+  try {
+    let e = expr
+      .replace(/más/g,'+').replace(/mas/g,'+')
+      .replace(/menos/g,'-')
+      .replace(/por/g,'*').replace(/multiplicado por/g,'*')
+      .replace(/entre/g,'/').replace(/dividido/g,'/')
+      .replace(/al cuadrado/g,'**2')
+      .replace(/[^\d\s\+\-\*\/\.\(\)\*]/g,'');
+    const result = Function('"use strict";return(' + e + ')')();
+    speak('El resultado es ' + result + '.');
+  } catch(err) {
+    speak('No pude calcular esa expresión.');
+  }
+}
+
+// ════════════════════════════════
+// APPS
+// ════════════════════════════════
+const KNOWN_APPS = [
+  { name: 'WhatsApp',    keywords: ['whatsapp'],                     url: 'https://wa.me',             icon: '💬' },
+  { name: 'YouTube',     keywords: ['youtube'],                      url: 'https://youtube.com',       icon: '▶️' },
+  { name: 'Maps',        keywords: ['maps','mapa','navegacion'],     url: 'https://maps.google.com',   icon: '🗺️' },
+  { name: 'Instagram',   keywords: ['instagram'],                    url: 'https://instagram.com',     icon: '📸' },
+  { name: 'Chrome',      keywords: ['chrome','navegador'],           url: 'https://google.com',        icon: '🌐' },
+  { name: 'Teléfono',    keywords: ['telefono','marcador'],          url: 'tel:',                      icon: '📞' },
+  { name: 'Ajustes',     keywords: ['ajustes','configuracion'],      url: 'android.settings.SETTINGS', icon: '⚙️' },
+  { name: 'Spotify',     keywords: ['spotify'],                      url: 'https://open.spotify.com',  icon: '🎧' },
+  { name: 'Telegram',    keywords: ['telegram'],                     url: 'https://t.me',              icon: '✈️' },
+  { name: 'TikTok',      keywords: ['tiktok'],                       url: 'https://tiktok.com',        icon: '🎵' },
+  { name: 'Gmail',       keywords: ['gmail','correo'],               url: 'https://mail.google.com',   icon: '📧' },
+  { name: 'Cámara',      keywords: ['camara','foto'],                url: 'https://google.com',        icon: '📷' },
+];
+
+function renderApps() {
+  const grid = document.getElementById('apps-list');
+  if (!grid) return;
+  grid.innerHTML = KNOWN_APPS.map(app =>
+    `<div class="app-tile" onclick="launchApp('${app.url}','${app.name}')">
+      <span class="app-icon">${app.icon}</span>
+      <span class="app-name">${app.name}</span>
+    </div>`
+  ).join('');
+}
+
+function openApp(query) {
+  const q = query.toLowerCase();
+  const app = KNOWN_APPS.find(a => a.keywords.some(k => q.includes(k)));
+  if (app) launchApp(app.url, app.name);
+  else { speak('No conozco esa app, buscando en internet.'); browserSearch(query); }
+}
+
+function launchApp(url, name) {
+  speak('Abriendo ' + name + '.');
+  setTimeout(() => { window.open(url, '_system'); }, 600);
+}
+
+// ════════════════════════════════
+// BÚSQUEDA EN NAVEGADOR
+// ════════════════════════════════
+function browserSearch(query) {
+  speak('Buscando ' + query + '.');
+  setTimeout(() => { window.open('https://www.google.com/search?q=' + encodeURIComponent(query), '_system'); }, 600);
+}
+
+// ════════════════════════════════
+// CONTACTOS
+// ════════════════════════════════
+function renderContacts() {
+  const q = (document.getElementById('contact-search')?.value || '').toLowerCase();
+  const list = document.getElementById('contacts-list');
+  if (!list) return;
+  const filtered = State.contacts.filter(c => c.name.toLowerCase().includes(q) || c.phone.includes(q));
+  list.innerHTML = filtered.length ? filtered.map(c => {
+    const i = State.contacts.indexOf(c);
+    return `<div class="list-item">
+      <div class="list-item-icon">${c.favorite ? '⭐' : '👤'}</div>
+      <div class="list-item-info">
+        <span class="list-item-title">${c.name}</span>
+        <span class="list-item-sub">${c.phone}</span>
+      </div>
+      <div class="list-item-actions">
+        <button class="icon-btn" onclick="callContact(${i})">📞</button>
+        <button class="icon-btn" onclick="editContact(${i})">✏️</button>
+        <button class="icon-btn" onclick="deleteContact(${i})">🗑</button>
+      </div>
+    </div>`;
+  }).join('') : '<p class="empty-hint">Sin contactos. Toca ＋ para agregar.</p>';
+}
+
+function openAddContact() {
+  State.editingContact = null;
+  document.getElementById('contact-modal-title').textContent = 'Nuevo Contacto';
+  document.getElementById('contact-name-input').value = '';
+  document.getElementById('contact-phone-input').value = '';
+  document.getElementById('contact-fav').checked = false;
+  document.getElementById('contact-modal').classList.remove('hidden');
+}
+
+function editContact(index) {
+  const c = State.contacts[index];
+  State.editingContact = index;
+  document.getElementById('contact-modal-title').textContent = 'Editar Contacto';
+  document.getElementById('contact-name-input').value = c.name;
+  document.getElementById('contact-phone-input').value = c.phone;
+  document.getElementById('contact-fav').checked = c.favorite || false;
+  document.getElementById('contact-modal').classList.remove('hidden');
+}
+
+function saveContact() {
+  const name = document.getElementById('contact-name-input').value.trim();
+  const phone = document.getElementById('contact-phone-input').value.trim();
+  const favorite = document.getElementById('contact-fav').checked;
+  if (!name || !phone) { toast('Nombre y teléfono son requeridos'); return; }
+  if (State.editingContact !== null) State.contacts[State.editingContact] = { name, phone, favorite };
+  else State.contacts.push({ name, phone, favorite });
+  save(); closeContactModal(); renderContacts(); toast('Contacto guardado');
+}
+
+function deleteContact(index) {
+  if (confirm('¿Eliminar a ' + State.contacts[index].name + '?')) {
+    State.contacts.splice(index, 1); save(); renderContacts();
+  }
+}
+
+function callContact(index) {
+  const c = State.contacts[index];
+  requireConfirm('¿Confirmas llamar a ' + c.name + '?', () => callNumber(c.phone));
+}
+
+function closeContactModal() { document.getElementById('contact-modal').classList.add('hidden'); }
+
+// ════════════════════════════════
+// RUTINAS
+// ════════════════════════════════
+function renderRoutines() {
+  const list = document.getElementById('routines-list');
+  if (!list) return;
+  list.innerHTML = State.routines.length ? State.routines.map((r, i) =>
+    `<div class="list-item">
+      <div class="list-item-icon">${r.active ? '⏰' : '⏸'}</div>
+      <div class="list-item-info">
+        <span class="list-item-title">${r.name}</span>
+        <span class="list-item-sub">${r.time} — ${r.message}</span>
+      </div>
+      <div class="list-item-actions">
+        <button class="icon-btn" onclick="toggleRoutine(${i})">${r.active ? '⏸' : '▶️'}</button>
+        <button class="icon-btn" onclick="deleteRoutine(${i})">🗑</button>
+      </div>
+    </div>`
+  ).join('') : '<p class="empty-hint">Sin rutinas. Toca ＋ para crear.</p>';
+}
+
+function openAddRoutine() {
+  document.getElementById('routine-name-input').value = '';
+  document.getElementById('routine-time-input').value = '';
+  document.getElementById('routine-msg-input').value = '';
+  document.getElementById('routine-active').checked = true;
+  document.getElementById('routine-modal').classList.remove('hidden');
+}
+
+function saveRoutine() {
+  const name = document.getElementById('routine-name-input').value.trim();
+  const time = document.getElementById('routine-time-input').value;
+  const message = document.getElementById('routine-msg-input').value.trim();
+  const active = document.getElementById('routine-active').checked;
+  if (!name || !time || !message) { toast('Completa todos los campos'); return; }
+  State.routines.push({ name, time, message, active });
+  save(); closeRoutineModal(); renderRoutines(); scheduleRoutines(); toast('Rutina guardada');
+}
+
+function closeRoutineModal() { document.getElementById('routine-modal').classList.add('hidden'); }
+
+function toggleRoutine(index) {
+  State.routines[index].active = !State.routines[index].active;
+  save(); renderRoutines(); scheduleRoutines();
+}
+
+function deleteRoutine(index) {
+  State.routines.splice(index, 1); save(); renderRoutines(); scheduleRoutines();
+}
+
+function scheduleRoutines() {
+  State.routineTimers.forEach(t => clearInterval(t));
+  State.routineTimers = [];
+  const timer = setInterval(() => {
+    const now = new Date();
+    const hhmm = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+    State.routines.forEach(r => {
+      if (r.active && r.time === hhmm) {
+        speak(r.message.replace('{nombre}', State.preferences.userName || ''));
+      }
+    });
+  }, 60000);
+  State.routineTimers.push(timer);
+}
+
+// ════════════════════════════════
+// PREFERENCIAS
+// ════════════════════════════════
+function loadPreferencesUI() {
+  document.getElementById('pref-name').value = State.preferences.userName || '';
+  document.getElementById('pref-assistant-name').value = State.preferences.assistantName || 'Asistente';
+  document.getElementById('pref-keyword').value = State.preferences.keyword || 'jarvis';
+  document.getElementById('pref-rate').value = State.preferences.rate || 1;
+  document.getElementById('pref-pitch').value = State.preferences.pitch || 1;
+  document.getElementById('rate-label').textContent = (State.preferences.rate || 1) + 'x';
+}
+
+function updateRateLabel(v) { document.getElementById('rate-label').textContent = parseFloat(v).toFixed(1) + 'x'; }
+
+function savePreferences() {
+  State.preferences.userName = document.getElementById('pref-name').value.trim();
+  State.preferences.assistantName = document.getElementById('pref-assistant-name').value.trim() || 'Asistente';
+  State.preferences.keyword = document.getElementById('pref-keyword').value.trim().toLowerCase() || 'jarvis';
+  State.preferences.rate = parseFloat(document.getElementById('pref-rate').value);
+  State.preferences.pitch = parseFloat(document.getElementById('pref-pitch').value);
+  save();
+  document.getElementById('assistant-name').textContent = State.preferences.assistantName;
+  updateKwStatus(State.bgActive);
+  toast('Preferencias guardadas');
+  showScreen('screen-main');
+}
+
+function testVoice() {
+  const n = State.preferences.userName || 'usuario';
+  speak('Hola ' + n + ', soy ' + (State.preferences.assistantName || 'tu asistente') + '. ¿En qué te puedo ayudar?');
+}
+
+// ════════════════════════════════
+// ESTADO DEL ORB (el círculo del micrófono)
+// ════════════════════════════════
+function setOrbListening() {
+  document.getElementById('orb').className = 'orb listening';
+  document.getElementById('orb-label').textContent = 'Escuchando...';
+  document.getElementById('orb-icon').textContent = '👂';
+}
+
+function setOrbIdle() {
+  State.listening = false;
+  document.getElementById('orb').className = 'orb idle';
+  document.getElementById('orb-label').textContent = 'Toca para hablar';
+  document.getElementById('orb-icon').textContent = '🎙️';
+  hideTranscript();
+}
+
+// ════════════════════════════════
+// HELPERS DE UI
+// ════════════════════════════════
+function showTranscript(text) {
+  document.getElementById('transcript-box').classList.remove('hidden');
+  document.getElementById('transcript-text').textContent = text;
+}
+
+function hideTranscript() { document.getElementById('transcript-box').classList.add('hidden'); }
+
+function showResponse(text) {
+  const box = document.getElementById('response-box');
+  document.getElementById('response-text').textContent = text;
+  box.classList.remove('hidden');
+  clearTimeout(showResponse._t);
+  showResponse._t = setTimeout(() => box.classList.add('hidden'), 6000);
+}
+
+function showConfirm(text) {
+  document.getElementById('confirm-box').classList.remove('hidden');
+  document.getElementById('confirm-text').textContent = text;
+  const fill = document.getElementById('confirm-timer-fill');
+  if (fill) fill.style.width = '100%';
+}
+
+function hideConfirm() { document.getElementById('confirm-box').classList.add('hidden'); }
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.add('hidden'), 3000);
+}
+
+function getGreeting() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
+}
+
+// ════════════════════════════════
+// MONITOR DE BATERÍA Y WIFI
+// ════════════════════════════════
+async function initBatteryMonitor() {
+  try {
+    const battery = await navigator.getBattery();
+    const update = () => {
+      const pct = Math.round(battery.level * 100);
+      const el = document.getElementById('status-battery');
+      if (el) el.textContent = (battery.charging ? '⚡' : '🔋') + pct + '%';
+      if (battery.level <= 0.15 && !battery.charging) speak('Atención, batería baja: ' + pct + ' por ciento.');
+    };
+    update();
+    battery.addEventListener('levelchange', update);
+    battery.addEventListener('chargingchange', update);
+  } catch(e) {}
+}
+
+function initWifiMonitor() {
+  const el = document.getElementById('status-wifi');
+  const update = () => { if (el) el.textContent = navigator.onLine ? '📶' : '📵'; };
+  window.addEventListener('online', update);
+  window.addEventListener('offline', update);
+  update();
+}
+
+// ════════════════════════════════
+// INICIO — se ejecuta cuando carga la app
+// ════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  load();
+  initBatteryMonitor();
+  initWifiMonitor();
+  scheduleRoutines();
+  document.getElementById('assistant-name').textContent = State.preferences.assistantName || 'Asistente';
+  document.getElementById('btn-shuffle').style.opacity = '0.4';
+
+  // Inicia automáticamente la escucha continua después de 2 segundos
+  setTimeout(() => {
+    startContinuousListening();
+  }, 2000);
+});
+</script>
+</body>
+</html>
